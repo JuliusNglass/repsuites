@@ -207,7 +207,7 @@ function VideosPage() {
         </section>
       </main>
       <footer className="border-t border-border/70 py-6 text-center text-sm text-muted-foreground">
-        Accelur8, 66 Paul Street, London EC2A 4NA
+        Accelur8 Ltd, 66 Paul Street, London EC2A 4NA. Registered in England and Wales, company number 17604918
       </footer>
     </div>
   );
