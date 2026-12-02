@@ -54,6 +54,7 @@ import { Route as XTokenRouteImport } from './routes/x.$token'
 import { Route as ApiBillingBackRouteImport } from './routes/api.billing.back'
 import { Route as ApiInternalCheckFollowupsRouteImport } from './routes/api.internal.check-followups'
 import { Route as ApiInternalFixitRouteImport } from './routes/api.internal.fixit'
+import { Route as ApiInternalFixitNgRouteImport } from './routes/api.internal.fixit-ng'
 import { Route as ApiInternalGoogleRouteImport } from './routes/api.internal.google'
 import { Route as ApiInternalGoogleReportRouteImport } from './routes/api.internal.google-report'
 import { Route as ApiInternalGrowthChaseRouteImport } from './routes/api.internal.growth-chase'
@@ -305,6 +306,11 @@ const ApiInternalFixitRoute = ApiInternalFixitRouteImport.update({
   path: '/api/internal/fixit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalFixitNgRoute = ApiInternalFixitNgRouteImport.update({
+  id: '/api/internal/fixit-ng',
+  path: '/api/internal/fixit-ng',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInternalGoogleRoute = ApiInternalGoogleRouteImport.update({
   id: '/api/internal/google',
   path: '/api/internal/google',
@@ -477,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/api/billing/back': typeof ApiBillingBackRoute
   '/api/internal/check-followups': typeof ApiInternalCheckFollowupsRoute
   '/api/internal/fixit': typeof ApiInternalFixitRoute
+  '/api/internal/fixit-ng': typeof ApiInternalFixitNgRoute
   '/api/internal/google': typeof ApiInternalGoogleRoute
   '/api/internal/google-report': typeof ApiInternalGoogleReportRoute
   '/api/internal/growth-chase': typeof ApiInternalGrowthChaseRoute
@@ -548,6 +555,7 @@ export interface FileRoutesByTo {
   '/api/billing/back': typeof ApiBillingBackRoute
   '/api/internal/check-followups': typeof ApiInternalCheckFollowupsRoute
   '/api/internal/fixit': typeof ApiInternalFixitRoute
+  '/api/internal/fixit-ng': typeof ApiInternalFixitNgRoute
   '/api/internal/google': typeof ApiInternalGoogleRoute
   '/api/internal/google-report': typeof ApiInternalGoogleReportRoute
   '/api/internal/growth-chase': typeof ApiInternalGrowthChaseRoute
@@ -620,6 +628,7 @@ export interface FileRoutesById {
   '/api/billing/back': typeof ApiBillingBackRoute
   '/api/internal/check-followups': typeof ApiInternalCheckFollowupsRoute
   '/api/internal/fixit': typeof ApiInternalFixitRoute
+  '/api/internal/fixit-ng': typeof ApiInternalFixitNgRoute
   '/api/internal/google': typeof ApiInternalGoogleRoute
   '/api/internal/google-report': typeof ApiInternalGoogleReportRoute
   '/api/internal/growth-chase': typeof ApiInternalGrowthChaseRoute
@@ -693,6 +702,7 @@ export interface FileRouteTypes {
     | '/api/billing/back'
     | '/api/internal/check-followups'
     | '/api/internal/fixit'
+    | '/api/internal/fixit-ng'
     | '/api/internal/google'
     | '/api/internal/google-report'
     | '/api/internal/growth-chase'
@@ -764,6 +774,7 @@ export interface FileRouteTypes {
     | '/api/billing/back'
     | '/api/internal/check-followups'
     | '/api/internal/fixit'
+    | '/api/internal/fixit-ng'
     | '/api/internal/google'
     | '/api/internal/google-report'
     | '/api/internal/growth-chase'
@@ -835,6 +846,7 @@ export interface FileRouteTypes {
     | '/api/billing/back'
     | '/api/internal/check-followups'
     | '/api/internal/fixit'
+    | '/api/internal/fixit-ng'
     | '/api/internal/google'
     | '/api/internal/google-report'
     | '/api/internal/growth-chase'
@@ -907,6 +919,7 @@ export interface RootRouteChildren {
   ApiBillingBackRoute: typeof ApiBillingBackRoute
   ApiInternalCheckFollowupsRoute: typeof ApiInternalCheckFollowupsRoute
   ApiInternalFixitRoute: typeof ApiInternalFixitRoute
+  ApiInternalFixitNgRoute: typeof ApiInternalFixitNgRoute
   ApiInternalGoogleRoute: typeof ApiInternalGoogleRoute
   ApiInternalGoogleReportRoute: typeof ApiInternalGoogleReportRoute
   ApiInternalGrowthChaseRoute: typeof ApiInternalGrowthChaseRoute
@@ -1247,6 +1260,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInternalFixitRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/fixit-ng': {
+      id: '/api/internal/fixit-ng'
+      path: '/api/internal/fixit-ng'
+      fullPath: '/api/internal/fixit-ng'
+      preLoaderRoute: typeof ApiInternalFixitNgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/internal/google': {
       id: '/api/internal/google'
       path: '/api/internal/google'
@@ -1479,6 +1499,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBillingBackRoute: ApiBillingBackRoute,
   ApiInternalCheckFollowupsRoute: ApiInternalCheckFollowupsRoute,
   ApiInternalFixitRoute: ApiInternalFixitRoute,
+  ApiInternalFixitNgRoute: ApiInternalFixitNgRoute,
   ApiInternalGoogleRoute: ApiInternalGoogleRoute,
   ApiInternalGoogleReportRoute: ApiInternalGoogleReportRoute,
   ApiInternalGrowthChaseRoute: ApiInternalGrowthChaseRoute,

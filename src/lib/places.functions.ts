@@ -56,95 +56,101 @@ export const suggestBusinesses = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data }): Promise<{ suggestions: BusinessSuggestion[] }> => {
-    const key = mapsKey();
-    if (!key) {
-      console.error("suggestBusinesses: no maps key");
-      return { suggestions: [] };
-    }
-    if (!(await verifyRequestOriginAsync())) {
-      console.error("suggestBusinesses: origin check failed");
-      return { suggestions: [] };
-    }
-    const ask = (businessesOnly: boolean) =>
-      timedFetch("https://places.googleapis.com/v1/places:autocomplete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
-        body: JSON.stringify({
-          input: data.q,
-          sessionToken: data.session,
-          // Our clients are mostly in the UK and Nigeria.
-          includedRegionCodes: ["gb", "ng"],
-          ...(businessesOnly ? { includedPrimaryTypes: ["establishment"] } : {}),
-        }),
-      });
-    let res = await ask(true);
-    // If Google rejects the business-only filter, ask again without it.
-    if (res && res.status === 400) res = await ask(false);
-    // If autocomplete fails (for example its daily quota is used up), carry on
-    // with Text Search alone rather than showing nothing.
-    const autoOk = Boolean(res && res.ok);
-    if (!autoOk)
-      console.error(
-        "suggestBusinesses: autocomplete failed",
-        res?.status,
-        (await res?.text().catch(() => ""))?.slice(0, 300),
-      );
-    const json = (autoOk && res ? await res.json().catch(() => ({})) : {}) as {
-      suggestions?: {
-        placePrediction?: {
-          placeId?: string;
-          structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } };
-          text?: { text?: string };
-        };
-      }[];
-    };
-    const suggestions: BusinessSuggestion[] = [];
-    // Autocomplete often misses service-area businesses (cleaners, trades
-    // with no shop address) and fills the list with similar names instead.
-    // Text Search does find them, so its matches go first.
-    const t = await timedFetch("https://places.googleapis.com/v1/places:searchText", {
+  .handler(({ data }) => placesSuggest(data));
+
+/** Core lookup. trusted = a verified server-to-server caller (no origin check). */
+export async function placesSuggest(
+  data: { q: string; session: string },
+  trusted = false,
+): Promise<{ suggestions: BusinessSuggestion[] }> {
+  const key = mapsKey();
+  if (!key) {
+    console.error("suggestBusinesses: no maps key");
+    return { suggestions: [] };
+  }
+  if (!trusted && !(await verifyRequestOriginAsync())) {
+    console.error("suggestBusinesses: origin check failed");
+    return { suggestions: [] };
+  }
+  const ask = (businessesOnly: boolean) =>
+    timedFetch("https://places.googleapis.com/v1/places:autocomplete", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress",
-      },
-      body: JSON.stringify({ textQuery: data.q, regionCode: "gb", pageSize: autoOk ? 3 : 5 }),
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
+      body: JSON.stringify({
+        input: data.q,
+        sessionToken: data.session,
+        // Our clients are mostly in the UK and Nigeria.
+        includedRegionCodes: ["gb", "ng"],
+        ...(businessesOnly ? { includedPrimaryTypes: ["establishment"] } : {}),
+      }),
     });
-    const tj = (t && t.ok ? await t.json().catch(() => ({})) : {}) as {
-      places?: { id?: string; displayName?: { text?: string }; formattedAddress?: string }[];
-    };
-    const seen = new Set<string>();
-    for (const p of tj.places ?? []) {
-      if (!p.id || !PLACE_ID_RE.test(p.id) || seen.has(p.id)) continue;
-      seen.add(p.id);
-      suggestions.push({
-        placeId: p.id,
-        name: (p.displayName?.text ?? "").slice(0, 160),
-        detail: (p.formattedAddress ?? "").slice(0, 200),
-      });
-    }
-    for (const s of json.suggestions ?? []) {
-      const p = s.placePrediction;
-      if (!p?.placeId || !PLACE_ID_RE.test(p.placeId) || seen.has(p.placeId)) continue;
-      seen.add(p.placeId);
-      suggestions.push({
-        placeId: p.placeId,
-        name: (p.structuredFormat?.mainText?.text ?? p.text?.text ?? "").slice(0, 160),
-        detail: (p.structuredFormat?.secondaryText?.text ?? "").slice(0, 200),
-      });
-      if (suggestions.length >= 5) break;
-    }
-    if (!suggestions.length)
-      console.error("suggestBusinesses: no results", {
-        text: t?.status,
-        textCount: tj.places?.length ?? 0,
-        auto: json.suggestions?.length ?? 0,
-        firstId: json.suggestions?.[0]?.placePrediction?.placeId?.slice(0, 12) ?? null,
-      });
-    return { suggestions };
+  let res = await ask(true);
+  // If Google rejects the business-only filter, ask again without it.
+  if (res && res.status === 400) res = await ask(false);
+  // If autocomplete fails (for example its daily quota is used up), carry on
+  // with Text Search alone rather than showing nothing.
+  const autoOk = Boolean(res && res.ok);
+  if (!autoOk)
+    console.error(
+      "suggestBusinesses: autocomplete failed",
+      res?.status,
+      (await res?.text().catch(() => ""))?.slice(0, 300),
+    );
+  const json = (autoOk && res ? await res.json().catch(() => ({})) : {}) as {
+    suggestions?: {
+      placePrediction?: {
+        placeId?: string;
+        structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } };
+        text?: { text?: string };
+      };
+    }[];
+  };
+  const suggestions: BusinessSuggestion[] = [];
+  // Autocomplete often misses service-area businesses (cleaners, trades
+  // with no shop address) and fills the list with similar names instead.
+  // Text Search does find them, so its matches go first.
+  const t = await timedFetch("https://places.googleapis.com/v1/places:searchText", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": key,
+      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress",
+    },
+    body: JSON.stringify({ textQuery: data.q, regionCode: "gb", pageSize: autoOk ? 3 : 5 }),
   });
+  const tj = (t && t.ok ? await t.json().catch(() => ({})) : {}) as {
+    places?: { id?: string; displayName?: { text?: string }; formattedAddress?: string }[];
+  };
+  const seen = new Set<string>();
+  for (const p of tj.places ?? []) {
+    if (!p.id || !PLACE_ID_RE.test(p.id) || seen.has(p.id)) continue;
+    seen.add(p.id);
+    suggestions.push({
+      placeId: p.id,
+      name: (p.displayName?.text ?? "").slice(0, 160),
+      detail: (p.formattedAddress ?? "").slice(0, 200),
+    });
+  }
+  for (const s of json.suggestions ?? []) {
+    const p = s.placePrediction;
+    if (!p?.placeId || !PLACE_ID_RE.test(p.placeId) || seen.has(p.placeId)) continue;
+    seen.add(p.placeId);
+    suggestions.push({
+      placeId: p.placeId,
+      name: (p.structuredFormat?.mainText?.text ?? p.text?.text ?? "").slice(0, 160),
+      detail: (p.structuredFormat?.secondaryText?.text ?? "").slice(0, 200),
+    });
+    if (suggestions.length >= 5) break;
+  }
+  if (!suggestions.length)
+    console.error("suggestBusinesses: no results", {
+      text: t?.status,
+      textCount: tj.places?.length ?? 0,
+      auto: json.suggestions?.length ?? 0,
+      firstId: json.suggestions?.[0]?.placePrediction?.placeId?.slice(0, 12) ?? null,
+    });
+  return { suggestions };
+}
 
 export const getBusinessDetails = createServerFn({ method: "POST" })
   .validator((data: { placeId: string; session: string }) =>
@@ -155,47 +161,51 @@ export const getBusinessDetails = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data }): Promise<{ business: BusinessDetails | null }> => {
-    const key = mapsKey();
-    if (!key || !(await verifyRequestOriginAsync())) return { business: null };
-    const res = await timedFetch(
-      `https://places.googleapis.com/v1/places/${encodeURIComponent(data.placeId)}?sessionToken=${encodeURIComponent(data.session)}`,
-      {
-        headers: {
-          "X-Goog-Api-Key": key,
-          "X-Goog-FieldMask":
-            "id,displayName,formattedAddress,addressComponents,nationalPhoneNumber,websiteUri,rating,userRatingCount,googleMapsUri",
-        },
+  .handler(({ data }) => placesDetails(data));
+
+export async function placesDetails(
+  data: { placeId: string; session: string },
+  trusted = false,
+): Promise<{ business: BusinessDetails | null }> {
+  const key = mapsKey();
+  if (!key || (!trusted && !(await verifyRequestOriginAsync()))) return { business: null };
+  const res = await timedFetch(
+    `https://places.googleapis.com/v1/places/${encodeURIComponent(data.placeId)}?sessionToken=${encodeURIComponent(data.session)}`,
+    {
+      headers: {
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask":
+          "id,displayName,formattedAddress,addressComponents,nationalPhoneNumber,websiteUri,rating,userRatingCount,googleMapsUri",
       },
-    );
-    if (!res || !res.ok) return { business: null };
-    const p = (await res.json().catch(() => null)) as {
-      id?: string;
-      displayName?: { text?: string };
-      formattedAddress?: string;
-      addressComponents?: { longText?: string; types?: string[] }[];
-      nationalPhoneNumber?: string;
-      websiteUri?: string;
-      rating?: number;
-      userRatingCount?: number;
-      googleMapsUri?: string;
-    } | null;
-    if (!p?.id) return { business: null };
-    const comp = (type: string) =>
-      p.addressComponents?.find((c) => c.types?.includes(type))?.longText ?? "";
-    const town =
-      comp("postal_town") || comp("locality") || comp("administrative_area_level_2") || "";
-    return {
-      business: {
-        placeId: p.id,
-        name: (p.displayName?.text ?? "").slice(0, 160),
-        address: (p.formattedAddress ?? "").slice(0, 300),
-        town: town.slice(0, 120),
-        phone: (p.nationalPhoneNumber ?? "").slice(0, 40),
-        website: (p.websiteUri ?? "").slice(0, 300),
-        rating: typeof p.rating === "number" ? p.rating : null,
-        reviewCount: typeof p.userRatingCount === "number" ? p.userRatingCount : null,
-        mapsUrl: (p.googleMapsUri ?? "").slice(0, 500),
-      },
-    };
-  });
+    },
+  );
+  if (!res || !res.ok) return { business: null };
+  const p = (await res.json().catch(() => null)) as {
+    id?: string;
+    displayName?: { text?: string };
+    formattedAddress?: string;
+    addressComponents?: { longText?: string; types?: string[] }[];
+    nationalPhoneNumber?: string;
+    websiteUri?: string;
+    rating?: number;
+    userRatingCount?: number;
+    googleMapsUri?: string;
+  } | null;
+  if (!p?.id) return { business: null };
+  const comp = (type: string) =>
+    p.addressComponents?.find((c) => c.types?.includes(type))?.longText ?? "";
+  const town = comp("postal_town") || comp("locality") || comp("administrative_area_level_2") || "";
+  return {
+    business: {
+      placeId: p.id,
+      name: (p.displayName?.text ?? "").slice(0, 160),
+      address: (p.formattedAddress ?? "").slice(0, 300),
+      town: town.slice(0, 120),
+      phone: (p.nationalPhoneNumber ?? "").slice(0, 40),
+      website: (p.websiteUri ?? "").slice(0, 300),
+      rating: typeof p.rating === "number" ? p.rating : null,
+      reviewCount: typeof p.userRatingCount === "number" ? p.userRatingCount : null,
+      mapsUrl: (p.googleMapsUri ?? "").slice(0, 500),
+    },
+  };
+}

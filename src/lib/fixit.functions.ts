@@ -175,6 +175,13 @@ export const fixitProgress = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     applyNoStoreHeaders();
+    return fixitProgressCore(data.s, data.go);
+  });
+
+/** Where an order stands. Shared with the Nigeria bridge (sparkops.uk). */
+export async function fixitProgressCore(s: string, go?: boolean) {
+  const data = { s, go };
+  {
     const { orderBySession, processFixit, findReport } = await import("./fixit-pack.server");
     let o = await orderBySession(data.s);
     if (!o) {
@@ -203,7 +210,8 @@ export const fixitProgress = createServerFn({ method: "POST" })
               ? ("help" as const)
               : ("writing" as const),
         };
-  });
+  }
+}
 
 export const getFixitPack = createServerFn({ method: "GET" })
   .validator((d: { key: string }) => z.object({ key: z.string().regex(/^[a-f0-9]{36}$/) }).parse(d))
@@ -218,10 +226,10 @@ export const fixitDetails = createServerFn({ method: "POST" })
   .validator(
     (d: {
       s: string;
-      areas?: string;
-      services?: string;
-      different?: string;
-      placeId?: string;
+      areas?: string | undefined;
+      services?: string | undefined;
+      different?: string | undefined;
+      placeId?: string | undefined;
       keyword?: string;
     }) =>
       z
@@ -242,6 +250,19 @@ export const fixitDetails = createServerFn({ method: "POST" })
     applyNoStoreHeaders();
     if (!(await verifyRequestOriginAsync()))
       return { ok: false as const, error: "Please refresh the page and try again." };
+    return fixitDetailsCore(data);
+  });
+
+/** Saves the buyer's answers. Shared with the Nigeria bridge (sparkops.uk). */
+export async function fixitDetailsCore(data: {
+  s: string;
+  areas?: string | undefined;
+  services?: string | undefined;
+  different?: string | undefined;
+  placeId?: string | undefined;
+  keyword?: string | undefined;
+}) {
+  {
     const { orderBySession, saveFixitDetails } = await import("./fixit-pack.server");
     const o = await orderBySession(data.s);
     if (!o)
@@ -262,7 +283,8 @@ export const fixitDetails = createServerFn({ method: "POST" })
     return r.ok
       ? { ok: true as const }
       : { ok: false as const, error: r.error ?? "Please try again." };
-  });
+  }
+}
 
 // ---- £27 funnel: the steps after payment ----------------------------------
 
