@@ -278,6 +278,18 @@ function NgPage() {
         <p className="text-center text-sm text-muted-foreground">Accelur8</p>
       </main>
 
+      {/* Questions go straight to the Accelur8 Nigeria WhatsApp (lands in SparkOps) */}
+      <a
+        href="https://wa.me/2347015870572?text=Hi%20Accelur8%2C%20I%20have%20a%20question%20about%20the%20Google%20Fix-it%20Pack"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Ask us a question on WhatsApp"
+        className={`fixed right-4 z-40 ${showBar ? "bottom-24" : "bottom-5"} sm:bottom-6 inline-flex items-center gap-2 rounded-full bg-[#075E54] px-4 py-3 text-base font-semibold text-white shadow-lg transition-all duration-300 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2`}
+      >
+        <MessageCircle className="h-5 w-5" aria-hidden />
+        <span>Questions? WhatsApp us</span>
+      </a>
+
       {/* Sticky button on phones, only once the reader has seen the video and the offer */}
       <div
         className={`${showBar ? "translate-y-0" : "translate-y-full"} transition-transform duration-300 sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-background/95 backdrop-blur p-3`}
